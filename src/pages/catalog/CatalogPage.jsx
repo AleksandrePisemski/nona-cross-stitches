@@ -13,10 +13,42 @@ const defaultCatalogState = {
   prices: [],
 }
 
-function stateForCategory(category) {
+const CATALOG_SETTINGS_KEY = "nona-cross-stitches-catalog-settings"
+const sortOptions = ["featured", "newest", "price-ascending", "price-descending", "popularity", "discount"]
+
+function readSavedCatalogState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CATALOG_SETTINGS_KEY) || "null")
+    if (!saved || typeof saved !== "object") return defaultCatalogState
+
+    return {
+      sortBy: sortOptions.includes(saved.sortBy) ? saved.sortBy : defaultCatalogState.sortBy,
+      categories: filterOptions.category
+        .filter(({ value }) => Array.isArray(saved.categories) && saved.categories.includes(value))
+        .map(({ value }) => value),
+      sizes: filterOptions.size
+        .filter(({ value }) => Array.isArray(saved.sizes) && saved.sizes.includes(value))
+        .map(({ value }) => value),
+      prices: filterOptions.price
+        .filter(({ value }) => Array.isArray(saved.prices) && saved.prices.some((range) => range?.value === value)),
+    }
+  } catch {
+    return defaultCatalogState
+  }
+}
+
+function stateForCategory(category, current = defaultCatalogState) {
   return filterOptions.category.some(({ value }) => value === category)
-    ? { ...defaultCatalogState, categories: [category] }
-    : defaultCatalogState
+    ? { ...current, categories: [category] }
+    : current
+}
+
+function saveCatalogState(state) {
+  try {
+    localStorage.setItem(CATALOG_SETTINGS_KEY, JSON.stringify(state))
+  } catch {
+    // Keep the catalog usable when browser storage is unavailable or full.
+  }
 }
 
 function getNumericPrice(price) {
@@ -25,12 +57,15 @@ function getNumericPrice(price) {
 
 function Catalog() {
   const location = useLocation()
-  const [applied, setApplied] = useState(() => stateForCategory(new URLSearchParams(location.search).get("category")))
+  const [applied, setApplied] = useState(() =>
+    stateForCategory(new URLSearchParams(location.search).get("category"), readSavedCatalogState()),
+  )
   const [isLoadingProducts, setIsLoadingProducts] = useState(true)
   const loadingTimer = useRef(null)
 
   function applyFilters(next) {
     window.clearTimeout(loadingTimer.current)
+    saveCatalogState(next)
     setIsLoadingProducts(true)
     loadingTimer.current = window.setTimeout(() => {
       setApplied(next)
@@ -44,8 +79,13 @@ function Catalog() {
   }, [])
 
   useEffect(() => {
-    setApplied(stateForCategory(new URLSearchParams(location.search).get("category")))
+    const category = new URLSearchParams(location.search).get("category")
+    if (category) setApplied((current) => stateForCategory(category, current))
   }, [location.search])
+
+  useEffect(() => {
+    saveCatalogState(applied)
+  }, [applied])
 
   const visibleProducts = useMemo(() => {
     const filtered = products.filter((product) => {
