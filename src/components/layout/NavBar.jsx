@@ -10,7 +10,7 @@ import {
     MinusIcon,
     TrashIcon,
 } from "@heroicons/react/24/outline";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Heart } from "lucide-react";
 import { useCart } from "../../context/CartContext.jsx";
@@ -142,6 +142,23 @@ function ShoppingBag({ shoppingBagIsOpen, toggleShoppingBag, items, addToCart, r
     const { applyPromoCode, promoCode, subtotal, discount, total } = useCart();
     const [promoInput, setPromoInput] = useState("");
     const [promoMessage, setPromoMessage] = useState("");
+    const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+    const promoLock = useRef(false);
+
+    async function applyPromo(event) {
+        event.preventDefault();
+        if (promoLock.current) return;
+        promoLock.current = true;
+        setIsApplyingPromo(true);
+        try {
+            await new Promise((resolve) => window.setTimeout(resolve, 250));
+            const result = applyPromoCode(promoInput);
+            setPromoMessage(result.ok ? "Promo code applied." : result.message);
+        } finally {
+            promoLock.current = false;
+            setIsApplyingPromo(false);
+        }
+    }
     return (
         <div
             className={`md:w-[30vw] fixed top-0 right-0 w-screen h-[100dvh] bg-gray-800/80 backdrop-blur-xs z-51 flex flex-col text-white text-3xl p-6 justify-center items-center gap-10 transition-all duration-700 ease-in-out ${shoppingBagIsOpen
@@ -179,7 +196,7 @@ function ShoppingBag({ shoppingBagIsOpen, toggleShoppingBag, items, addToCart, r
                                 <button type="button" aria-label={`Increase ${item.name ?? "product"} quantity`} onClick={() => addToCart(item)} className="inline-flex size-8 items-center justify-center rounded-full border border-white/30 text-white hover:bg-white/10">
                                     <PlusIcon className="size-4" aria-hidden="true" />
                                 </button>
-                                <span className="min-w-12 text-center">Qty: {item.quantity ?? 1}</span>
+                                <span className="min-w-12 text-center">x {item.quantity ?? 1}</span>
                                 <button
                                     type="button"
                                     aria-label={`Remove ${item.name} from cart`}
@@ -193,9 +210,9 @@ function ShoppingBag({ shoppingBagIsOpen, toggleShoppingBag, items, addToCart, r
                         </li>
                     ))}
                 </ul>
-                <form onSubmit={(event) => { event.preventDefault(); const result = applyPromoCode(promoInput); setPromoMessage(result.ok ? "Promo code applied." : result.message); }} className="flex gap-2 text-sm">
-                    <input aria-label="Promo code" value={promoInput} onChange={(event) => setPromoInput(event.target.value)} placeholder="Promo code (STITCH10)" className="min-w-0 flex-1 rounded border border-white/40 bg-transparent px-3 py-2" />
-                    <button type="submit" className="rounded border border-white/40 px-3">Apply</button>
+                <form onSubmit={applyPromo} aria-busy={isApplyingPromo} className="flex gap-2 text-sm">
+                    <input aria-label="Promo code" value={promoInput} onChange={(event) => setPromoInput(event.target.value)} placeholder="Promo code (STITCH10)" disabled={isApplyingPromo} className="min-w-0 flex-1 rounded border border-white/40 bg-transparent px-3 py-2 disabled:opacity-60" />
+                    <button type="submit" disabled={isApplyingPromo} className="min-w-16 rounded border border-white/40 px-3 disabled:opacity-60">{isApplyingPromo ? "Applying…" : "Apply"}</button>
                 </form>
                 {promoMessage && <p role="status" className="text-xs text-white/75">{promoMessage}</p>}
                 <dl className="w-full space-y-2 border-t border-white/30 pt-3 text-base">
@@ -236,7 +253,8 @@ function WishlistSheet({ isOpen, onClose, items, removeFromWishlist, clearWishli
                 <XMarkIcon className="w-10 h-10 navbar-link cursor-pointer" aria-hidden="true" />
             </button>
 
-            <h2>{items.length === 0 ? "WISHLIST IS EMPTY" : "YOUR WISHLIST"}</h2>
+            <h2>{items.length === 0 ? "Your wishlist is emty" : "YOUR WISHLIST"}</h2>
+            {items.length === 0 && <p className="text-base text-white/75">Browse the catalog to find a design you love.</p>}
             {items.length > 0 && (
                 <>
                 <ul className="max-h-[calc(100dvh-12rem)] min-h-0 w-full max-w-md space-y-4 overflow-y-auto overscroll-contain text-base">

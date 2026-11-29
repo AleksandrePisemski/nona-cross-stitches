@@ -5,10 +5,14 @@ import PageWrapper from "../../components/layout/PageWrapper"
 import { Button } from "../../components/ui/button"
 import { useCart } from "../../context/CartContext.jsx"
 import { products } from "../catalog/catalogData"
+import { useState } from "react"
+import { LoaderCircle } from "lucide-react"
 
 export default function ProductDetailsPage() {
   const { slug } = useParams()
   const { addToCart } = useCart()
+  const [isAdding, setIsAdding] = useState(false)
+  const addLock = React.useRef(false)
   const product = products.find((item) => item.slug === slug || item.id === slug)
   const productDetails = product ? [
     ["Category", product.category],
@@ -26,7 +30,21 @@ export default function ProductDetailsPage() {
           <p className="text-sm text-muted-foreground">SKU: {product.sku ?? product.articleNumber ?? product.id}</p>
           {product.price != null && <p className="text-xl">{product.price}{product.currency ? ` ${product.currency}` : ""}</p>}
           {product.availability && <p>{product.availability.replaceAll("_", " ")}</p>}
-          <Button onClick={() => addToCart(product)} disabled={product.availability === "out_of_stock"}>Add to Cart</Button>
+          <Button onClick={async () => {
+            if (addLock.current) return
+            addLock.current = true
+            setIsAdding(true)
+            try {
+              await new Promise((resolve) => window.setTimeout(resolve, 250))
+              addToCart(product)
+            } finally {
+              addLock.current = false
+              setIsAdding(false)
+            }
+          }} aria-busy={isAdding} disabled={isAdding || product.availability === "out_of_stock"}>
+            {isAdding && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+            {isAdding ? "Adding…" : "Add to Cart"}
+          </Button>
           {product.description && <p className="leading-relaxed text-muted-foreground">{product.description}</p>}
           {productDetails.length > 0 && <section><h2 className="mb-3 font-semibold">Product details</h2><dl className="grid grid-cols-2 gap-y-2 text-sm">{productDetails.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl></section>}
           {product.specs && Object.keys(product.specs).length > 0 && <section><h2 className="mb-3 font-semibold">Specifications</h2><dl className="grid grid-cols-2 gap-y-2 text-sm">{Object.entries(product.specs).map(([key, value]) => <div key={key} className="contents"><dt className="text-muted-foreground">{key}</dt><dd>{String(value)}</dd></div>)}</dl></section>}

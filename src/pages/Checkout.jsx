@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { useCart } from "../context/CartContext.jsx"
 import NavBar from "../components/layout/NavBar"
@@ -94,6 +94,9 @@ export default function Checkout() {
   const [promoApplied, setPromoApplied] = useState(draft?.promoApplied === true && String(draft?.promoInput ?? "").trim().toUpperCase() === "SAVE10")
   const [promoMessage, setPromoMessage] = useState("")
   const [isPaying, setIsPaying] = useState(false)
+  const paymentLock = useRef(false)
+  const [isApplyingPromo, setIsApplyingPromo] = useState(false)
+  const promoLock = useRef(false)
   const [cardOutcome, setCardOutcome] = useState("success")
   const [paymentNotice, setPaymentNotice] = useState(null)
   const [pendingOrder, setPendingOrder] = useState(readRetryableOrder)
@@ -152,17 +155,27 @@ export default function Checkout() {
     return Object.keys(next).length === 0
   }
 
-  function applyPromo() {
-    const valid = promoInput.trim().toUpperCase() === "SAVE10"
-    setPromoApplied(valid)
-    setPromoMessage(valid ? "SAVE10 applied. You saved 10%." : promoInput.trim() ? "That promo code is not valid." : "Enter a promo code first.")
+  async function applyPromo() {
+    if (promoLock.current) return
+    promoLock.current = true
+    setIsApplyingPromo(true)
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 250))
+      const valid = promoInput.trim().toUpperCase() === "SAVE10"
+      setPromoApplied(valid)
+      setPromoMessage(valid ? "SAVE10 applied. You saved 10%." : promoInput.trim() ? "That promo code is not valid." : "Enter a promo code first.")
+    } finally {
+      promoLock.current = false
+      setIsApplyingPromo(false)
+    }
   }
 
   async function payOrder(order, selectedMethod = paymentMethod) {
-    if (isPaying || order.paymentStatus === "Paid") return
+    if (paymentLock.current || order.paymentStatus === "Paid") return
     const provider = paymentProviders[selectedMethod]
     if (!provider) return
 
+    paymentLock.current = true
     setIsPaying(true)
     setPaymentNotice(null)
     const idempotencyKey = createIdempotencyKey()
@@ -238,13 +251,14 @@ export default function Checkout() {
       }
       setPaymentNotice({ type: "failure", message: error?.message ?? "The payment provider could not be reached. Please try again." })
     } finally {
+      paymentLock.current = false
       setIsPaying(false)
     }
   }
 
   async function submitOrder(event) {
     event.preventDefault()
-    if (isPaying || pendingOrder?.paymentStatus === "Paid") return
+    if (paymentLock.current || isPaying || pendingOrder?.paymentStatus === "Paid") return
     if (!validate()) {
       const invalid = document.querySelector('[aria-invalid="true"]')
       invalid?.focus()
@@ -303,7 +317,7 @@ export default function Checkout() {
         <p className="mt-2 text-sm text-PrimaryText/70">Guest checkout · No account needed</p>
       </header>
       {currentUser && currentUser.addresses.length > 0 && <div className="mb-6 max-w-xl rounded-xl border border-stitching-wood/50 bg-page p-4"><label htmlFor="savedAddress" className="text-sm font-semibold">Use a saved address</label><select id="savedAddress" value={selectedAddressId} onChange={selectSavedAddress} className={inputClass}><option value="">Enter a different address</option>{currentUser.addresses.map((address) => <option key={address.id} value={address.id}>{address.label}{address.isDefault ? " (default)" : ""} — {address.city}, {address.address}</option>)}</select></div>}
-      <form onSubmit={submitOrder} noValidate className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <form onSubmit={submitOrder} noValidate aria-busy={isPaying} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Card className="bg-page"><CardHeader><CardTitle className="font-header text-xl">Delivery method</CardTitle></CardHeader><CardContent>
             <fieldset><legend className="sr-only">Choose a delivery method</legend><div className="grid gap-3 sm:grid-cols-2">
@@ -362,7 +376,7 @@ export default function Checkout() {
         <Card className="bg-page lg:sticky lg:top-20"><CardHeader><CardTitle className="font-header text-xl">Order summary</CardTitle></CardHeader><CardContent className="space-y-5">
           {normalizedItems.length === 0 ? <div className="rounded-lg bg-section p-4 text-sm"><p className="font-medium">Your bag is empty.</p><p className="mt-1 text-PrimaryText/70">Add a design from the catalog before checking out.</p><Link to="/catalog" className="mt-3 inline-block font-semibold text-stitching-rust underline">Browse the catalog</Link></div> : <ul className="space-y-4">{normalizedItems.map((item) => <li key={item.productId} className="flex gap-3"><img src={item.image} alt={item.name} className="size-16 shrink-0 rounded-lg object-cover" /><div className="min-w-0 flex-1"><p className="font-medium">{item.name}</p><p className="mt-1 text-sm text-PrimaryText/65">{money(item.price, item.currency)} each</p><div className="mt-2 flex items-center gap-2"><Button type="button" variant="outline" size="sm" aria-label={`Decrease ${item.name} quantity`} onClick={() => decrementCart(item.productId)}>−</Button><span className="min-w-5 text-center text-sm" aria-label={`Quantity ${item.quantity}`}>{item.quantity}</span><Button type="button" variant="outline" size="sm" aria-label={`Increase ${item.name} quantity`} onClick={() => addToCart(item)}>+</Button><Button type="button" variant="link" className="ml-auto h-auto px-1 text-red-700" aria-label={`Remove ${item.name} from checkout`} onClick={() => removeFromCart(item.productId)}>Remove</Button></div></div><p className="shrink-0 font-medium">{money(item.price * item.quantity, item.currency)}</p></li>)}</ul>}
           <Separator className="bg-stitching-wood/50" />
-          <div className="flex gap-2"><label htmlFor="promoCode" className="sr-only">Promo code</label><input id="promoCode" value={promoInput} onChange={(event) => { setPromoInput(event.target.value); setPromoMessage("") }} placeholder="Promo code" className={`${inputClass} mt-0 min-w-0`} /><Button type="button" onClick={applyPromo} variant="outline" className="border-stitching-wood">Apply</Button></div>
+          <div className="flex gap-2" aria-busy={isApplyingPromo}><label htmlFor="promoCode" className="sr-only">Promo code</label><input id="promoCode" value={promoInput} onChange={(event) => { setPromoInput(event.target.value); setPromoMessage("") }} placeholder="Promo code" disabled={isApplyingPromo} className={`${inputClass} mt-0 min-w-0 disabled:opacity-60`} /><Button type="button" onClick={applyPromo} disabled={isApplyingPromo} variant="outline" className="border-stitching-wood">{isApplyingPromo ? "Applying…" : "Apply"}</Button></div>
           {promoMessage && <p role="status" className={`text-sm ${promoApplied ? "text-stitching-success" : "text-red-700"}`}>{promoMessage}</p>}
           <dl className="space-y-3 text-sm"><div className="flex justify-between gap-4"><dt>Subtotal</dt><dd>{money(subtotal, currency)}</dd></div><div className="flex justify-between gap-4"><dt>Delivery</dt><dd>{deliveryFee === null ? deliveryMethod === "courier" ? "Select a Georgian city" : "To be confirmed" : deliveryFee === 0 ? "Free" : money(deliveryFee, currency)}</dd></div>{promoApplied && <div className="flex justify-between gap-4 text-stitching-success"><dt>Discount (SAVE10)</dt><dd>−{money(discount, currency)}</dd></div>}<Separator className="bg-stitching-wood/50" /><div className="flex justify-between gap-4 text-base font-semibold"><dt>{deliveryFee === null ? "Items total" : "Total"}</dt><dd>{money(total, currency)}</dd></div></dl>
           <Button type="submit" disabled={isPaying || normalizedItems.length === 0 || pendingOrder?.paymentStatus === "Paid"} className="w-full bg-stitching-navy py-3 text-white hover:bg-stitching-navy/90">{isPaying ? "Processing payment…" : pendingOrder ? "Continue with this order" : "Place order"}</Button>

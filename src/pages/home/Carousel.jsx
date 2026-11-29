@@ -357,7 +357,7 @@ function useMarquee(rootRef, trackRef, firstGroupRef, itemCount, { speed, resume
 
 function CategoryCard({ category, onImageLoad }) {
   return (
-    <div className="relative hover:scale-110 h-full w-full overflow-hidden rounded-[30px] drop-shadow-lg">
+    <div className="relative hover:scale-110 h-full w-full overflow-hidden rounded-[20px] drop-shadow-lg">
       <img
         src={category.image}
         alt={category.name}

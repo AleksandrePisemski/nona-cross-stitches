@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { CheckCircleIcon } from "@heroicons/react/24/outline"
 import NavBar from "../components/layout/NavBar"
 import PageWrapper from "../components/layout/PageWrapper"
@@ -43,6 +43,7 @@ export default function OrderConfirmation() {
   const [simulatorOpen, setSimulatorOpen] = useState(false)
   const [lastWebhook, setLastWebhook] = useState(() => state?.lastWebhookEvent ?? readSavedOrder()?.lastWebhookEvent ?? null)
   const [isPaying, setIsPaying] = useState(false)
+  const paymentLock = useRef(false)
   const [paymentNotice, setPaymentNotice] = useState("")
 
   function persistOrder(nextOrder) {
@@ -92,9 +93,10 @@ export default function OrderConfirmation() {
   }
 
   async function retryPayment() {
-    if (!order || isPaying || order.paymentStatus === "Paid") return
+    if (!order || paymentLock.current || order.paymentStatus === "Paid") return
     const provider = paymentProviders[order.paymentMethod]
     if (!provider) return
+    paymentLock.current = true
     setIsPaying(true)
     setPaymentNotice("")
     const idempotencyKey = createIdempotencyKey()
@@ -121,6 +123,7 @@ export default function OrderConfirmation() {
     } catch (error) {
       setPaymentNotice(error?.message ?? "The payment provider could not be reached. Please try again.")
     } finally {
+      paymentLock.current = false
       setIsPaying(false)
     }
   }

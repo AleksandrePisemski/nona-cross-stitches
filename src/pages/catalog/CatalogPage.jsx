@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation } from "react-router"
 import NavBar from "../../components/layout/NavBar"
 import PageWrapper from "../../components/layout/PageWrapper"
@@ -26,6 +26,22 @@ function getNumericPrice(price) {
 function Catalog() {
   const location = useLocation()
   const [applied, setApplied] = useState(() => stateForCategory(new URLSearchParams(location.search).get("category")))
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
+  const loadingTimer = useRef(null)
+
+  function applyFilters(next) {
+    window.clearTimeout(loadingTimer.current)
+    setIsLoadingProducts(true)
+    loadingTimer.current = window.setTimeout(() => {
+      setApplied(next)
+      setIsLoadingProducts(false)
+    }, 250)
+  }
+
+  useEffect(() => {
+    loadingTimer.current = window.setTimeout(() => setIsLoadingProducts(false), 250)
+    return () => window.clearTimeout(loadingTimer.current)
+  }, [])
 
   useEffect(() => {
     setApplied(stateForCategory(new URLSearchParams(location.search).get("category")))
@@ -59,12 +75,12 @@ function Catalog() {
       <section className="min-h-[50vh] bg-page pb-16">
         <CatalogSettings
           applied={applied}
-          onApply={setApplied}
-          onReset={() => setApplied(defaultCatalogState)}
+          onApply={applyFilters}
+          onReset={() => applyFilters(defaultCatalogState)}
           resultCount={visibleProducts.length}
-          onSortChange={(sortBy) => setApplied((current) => ({ ...current, sortBy }))}
+          onSortChange={(sortBy) => applyFilters({ ...applied, sortBy })}
         />
-        <ItemUI products={visibleProducts} />
+        <ItemUI products={visibleProducts} isLoading={isLoadingProducts} />
       </section>
     </main>
   </PageWrapper>

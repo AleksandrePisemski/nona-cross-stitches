@@ -16,7 +16,7 @@ export default function ProductSearchBox({ mobile = false, isOpen = true, onClos
   const rootRef = useRef(null)
   const inputRef = useRef(null)
   const navigate = useNavigate()
-  const { results } = useProductSearch(products, query)
+  const { results, isDebouncing } = useProductSearch(products, query)
   const showSuggestions = isOpen && isFocused && query.trim().length > 0
   const visibleResults = results.slice(0, 5)
   const listId = mobile ? "mobile-product-search-results" : "desktop-product-search-results"
@@ -93,7 +93,7 @@ export default function ProductSearchBox({ mobile = false, isOpen = true, onClos
     </form>
     {showSuggestions && <div className={`absolute left-0 right-0 top-full z-[70] mt-2 overflow-hidden border border-stone-200 bg-white text-stone-800 shadow-xl ${mobile ? "rounded-b-xl" : "rounded-lg"}`}>
       <ul id={listId} role="listbox" aria-label="Product suggestions" className="max-h-[min(55dvh,24rem)] overflow-y-auto overscroll-contain p-1">
-        {visibleResults.map((product, index) => <li key={product.id} id={`${listId}-option-${index}`} role="option" aria-selected={activeIndex === index}>
+        {isDebouncing ? <li role="status" aria-busy="true" className="space-y-2 p-2">{Array.from({ length: 3 }, (_, index) => <div key={index} className="flex animate-pulse items-center gap-3 py-1"><span className="size-12 rounded bg-stone-200" /><span className="flex-1 space-y-2"><span className="block h-3 w-3/4 rounded bg-stone-200" /><span className="block h-3 w-1/2 rounded bg-stone-200" /></span></div>)}</li> : visibleResults.map((product, index) => <li key={product.id} id={`${listId}-option-${index}`} role="option" aria-selected={activeIndex === index}>
           <Link to={`/products/${product.slug ?? product.id}`} onClick={() => { setIsFocused(false); onClose?.() }} className={`flex items-center gap-3 rounded-md p-2 hover:bg-stone-100 focus:bg-stone-100 ${activeIndex === index ? "bg-stone-100" : ""}`}>
             <img src={product.images?.[0] ?? product.image} alt="" className="size-12 shrink-0 rounded object-cover" />
             <span className="min-w-0 flex-1">
