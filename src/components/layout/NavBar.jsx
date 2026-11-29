@@ -253,7 +253,7 @@ function WishlistSheet({ isOpen, onClose, items, removeFromWishlist, clearWishli
                 <XMarkIcon className="w-10 h-10 navbar-link cursor-pointer" aria-hidden="true" />
             </button>
 
-            <h2>{items.length === 0 ? "Your wishlist is emty" : "YOUR WISHLIST"}</h2>
+            <h2>{items.length === 0 ? "Your wishlist is empty" : "Your Wishlist"}</h2>
             {items.length === 0 && <p className="text-base text-white/75">Browse the catalog to find a design you love.</p>}
             {items.length > 0 && (
                 <>

@@ -1101,25 +1101,24 @@ A staging/test environment is recommended before production release.
 
 Before project delivery, the following flows must be tested:
 
-1. Browse catalog.
-2. Filter products.
-3. Search for a product.
-4. Open product.
-5. Select product variant.
-6. Add to cart.
-7. Change quantity.
-8. Apply promotional code.
-9. Enter checkout information.
-10. Select delivery.
-11. Complete payment.
-12. Confirm order creation.
-13. Verify confirmation email.
-14. Verify order appears in admin panel.
-15. Change order status.
-16. Verify inventory decreases correctly.
-17. Verify out-of-stock products cannot be purchased.
-
-Testing should cover desktop and mobile devices.
+1. Browse catalog. +
+2. Filter products. +
+3. Search for a product. +
+4. Open product. +
+5. Select product variant. +
+6. Add to cart. +
+7. Change quantity. +
+8. Apply promotional code. +
+9. Enter checkout information. +
+10. Select delivery. +
+11. Complete payment. -
+12. Confirm order creation. - 
+13. Verify confirmation email. -
+14. Verify order appears in admin panel. +-
+15. Change order status. +-
+16. Verify inventory decreases correctly. -
+17. Verify out-of-stock products cannot be purchased. -
+Testing should cover desktop and mobile devices. +
 
 ---
 

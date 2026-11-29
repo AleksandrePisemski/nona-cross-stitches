@@ -1,20 +1,140 @@
 ﻿
-SITE OVERVIEW
-Nona’s Cross-Stitches is a React single-page e-commerce site built with Vite, React Router, and Tailwind CSS. Theme colors and typography are defined in src/styles/Theme.css. Main code lives in src/pages, src/components, and src/context.
+NONA'S CROSS-STITCHES - SITE NOTES
+==================================
 
-HOW THE SITE WORKS
-The router is configured in src/AppRoute.jsx. The home page links to a product catalog, product details, and checkout. Catalog products and category filters are in src/pages/catalog/catalogData.js. Cart state is shared through src/context/CartContext.jsx. Delivery and payment options are shared by checkout, order confirmation, and the Delivery & Payment page. The global footer is in src/components/layout/Footer.jsx; Checkout keeps a minimal layout without the footer.
+OVERVIEW AND TECH SETUP
+-----------------------
+Nona's Cross-Stitches is a frontend-only, single-page e-commerce website for
+browsing cross-stitch designs and placing sample orders. It is built with React
+and JSX, Vite, React Router, Tailwind CSS, and locally maintained shadcn-style
+UI components. The shared theme and style tokens are in src/styles/Theme.css
+and src/styles/index.css.
 
-UPDATE LOG — 2026-11-21
-- Added a responsive footer with desktop navigation columns, mobile accordion groups, contact actions, social and Messenger links, payment badges, copyright year, and a back-to-top button.
-- Registered footer destinations for About, Contact, FAQ, Terms, Privacy, Returns, Stores, Careers, and Installment/Financing. Category links open the catalog with the selected category filter.
-- Added concise delivery and payment summaries sourced from the existing shared checkout definitions.
-- Added immediate scroll-to-top behavior when the route or catalog category changes, so footer navigation opens at the top of its destination.
-- Support phone, email, social URLs, and some policy copy are placeholders that need real store details and approved text before launch.
-- Updated the home hero buttons: hover colors replace the previous scale effect; the catalog button uses a lighter navy hover with dark text to avoid color flicker.
+There is no connected store backend or live payment gateway in the customer
+purchase flow. Product information is supplied by local mock data in
+src/pages/catalog/catalogData.js. Card payments are simulated in the browser;
+cash and bank-transfer selections create pending sample payment results.
 
-- Removed Delivery & Payment from the desktop and mobile NavBar menus; its footer link and standalone page remain available.
+Shared cart and wishlist state is managed by CartContext in
+src/context/CartContext.jsx. Cart and wishlist lists are saved to browser
+localStorage. Customer accounts and order history use the customer account
+context and local browser storage as well. Checkout also saves a draft and the
+last order locally, allowing a retry after a failed or cancelled payment.
 
-UPDATE LOG — 2026-11-26
-- Added a text account link immediately after Contact in desktop navigation. It reads “Log In” when signed out and “Profile” when signed in; removed the desktop user icon.
-- Updated the mobile burger-menu account link to read “Log in” when signed out and “Profile” when signed in.
+The route list is in src/AppRoute.jsx. Main customer routes include Home,
+Catalog, Search, Product Details, Checkout, Order Confirmation, Account, and
+informational pages for delivery/payment, stores, contact, FAQ, and policies.
+An admin interface is available under /admin and uses local mock services.
+
+
+CATALOG, SEARCH, FILTERING, AND LOADING
+--------------------------------------
+The catalog page displays products from the local catalog data. Its Sort &
+Filter dialog supports categories, sizes, price ranges, and sorting by featured,
+newest, price, popularity, or discount. A category can also be selected by a
+catalog URL query parameter.
+
+Product search is available through the navigation search box and the /search
+results page. Search matches product names, SKU/article numbers, descriptions,
+and keywords. Suggestions and results are debounced (200 ms by default), so the
+display updates after the user pauses typing. Skeleton placeholders are used
+while catalog products load or filters are applied, and while search suggestions
+or results are being updated. Product images in cards load lazily.
+
+
+PRODUCT CARDS AND CART QUANTITIES
+--------------------------------
+Product cards show product imagery, name, description, price, a favorites
+control, and an add-to-bag control. Selecting Add to bag adds one item to the
+shared cart. The add button shows a brief loading spinner; card cart actions use
+a per-product lock and disable that product's controls while the action is
+pending, preventing rapid repeat clicks.
+
+When a product is in the cart, its card displays an inline quantity stepper to
+the left of the bag button. The minus and plus buttons use the same shared cart
+state as the cart and checkout pages. Plus increases the quantity; minus
+decreases it. Decrementing the last item removes it from the cart, and the
+stepper disappears from the product card. The displayed count updates from the
+shared cart state.
+
+The navigation shopping bag and Checkout also have their own quantity controls.
+Their existing behavior is unchanged. The wishlist is shared between product
+cards and the navigation wishlist panel; items can be added, removed, or moved
+to the cart from there.
+
+
+SHOPPING CART AND PROMO CODES
+-----------------------------
+The shopping bag panel lists cart items and supports increasing or decreasing
+quantities, removing items, clearing the cart, and continuing to checkout. The
+cart drawer accepts the promo code STITCH10 (case-insensitive). It applies a
+10% discount to the cart subtotal. Other codes are rejected in this cart flow.
+
+Checkout has its own promo input and accepts SAVE10 (case-insensitive), which
+also applies a 10% discount to that checkout order. Other codes are rejected in
+the checkout flow. These are separate frontend placeholders, so each is valid
+on its corresponding screen; the codes are not validated by a server.
+
+
+CHECKOUT, PAYMENTS, AND RETRIES
+------------------------------
+Checkout collects customer contact information, delivery details, a delivery
+method, and a payment method. Returning customer profile and saved-address data
+can prefill the form. Required fields and basic email and phone formats are
+validated before submission. Checkout supports:
+
+  - Courier delivery within Georgia: 7 GEL in Tbilisi, 10 GEL in other
+    Georgian cities, and free courier delivery for orders over 150 GEL.
+  - Georgian Post or international shipping: the shipping fee is confirmed
+    later, so it is not included in the displayed total.
+  - Free store pickup.
+  - Online card, cash on delivery/pickup, or bank transfer.
+
+Submitting a valid order starts the selected mock payment provider. Card payment
+waits briefly and can return Paid, Failed, or Cancelled; the development-only
+checkout control can select a simulated card outcome. Cash and bank transfer
+return Pending, with placeholder bank instructions for bank transfer. Successful
+or pending orders go to Order Confirmation. Failed or cancelled card attempts
+show a message and allow retry. Order Confirmation also offers retry for failed
+or cancelled payments. Checkout and retry handlers disable controls while
+processing and use synchronous locks against accidental duplicate submissions.
+
+The sample payment flow is not a real charge. Production payment processing
+would require a backend and provider-side verification; no real payment
+credentials or gateway are configured here.
+
+
+USER GUIDE
+----------
+1. Open the home page and choose Catalog, or use the navigation search box.
+2. In the catalog, browse the product cards. Use Sort & Filter to narrow by
+   category, size, or price range, or change the sorting order.
+3. To search, type a product name, SKU, description term, or keyword. Choose a
+   suggestion or submit the search to see the full results page.
+4. On a product card, select the bag button to add one item. Once added, use the
+   inline minus and plus controls beside the bag button to change its quantity.
+   Use the heart control to add or remove the product from your wishlist.
+5. Open the shopping bag from the navigation. Review quantities, remove items,
+   optionally enter STITCH10, and choose Continue to checkout.
+6. On Checkout, enter or confirm contact and delivery information. Choose a
+   delivery method and a payment method. If desired, enter SAVE10 in the
+   checkout promo field. Review the order summary.
+7. Select Place order. For a card order, the frontend simulates processing; for
+   cash or bank transfer, it creates a pending order. Follow the resulting
+   confirmation page. If a card attempt fails or is cancelled, use Retry
+   payment when available.
+
+
+KEY IMPLEMENTATION FILES
+------------------------
+  src/AppRoute.jsx                         Customer and admin route definitions
+  src/pages/catalog/catalogData.js         Local catalog products and filters
+  src/pages/catalog/CatalogPage.jsx        Catalog filtering and product loading
+  src/components/layout/ItemUI.jsx         Shared product cards and inline stepper
+  src/components/search/ProductSearchBox.jsx Search suggestions
+  src/hooks/useProductSearch.js            Debounced search hook
+  src/context/CartContext.jsx               Shared cart and wishlist state
+  src/pages/Checkout.jsx                    Checkout, validation, and payment submit
+  src/lib/paymentProviders.js               Mock payment providers
+  src/pages/OrderConfirmation.jsx           Order status and payment retries
+  src/context/CustomerAccountContext.jsx    Local account and order state
