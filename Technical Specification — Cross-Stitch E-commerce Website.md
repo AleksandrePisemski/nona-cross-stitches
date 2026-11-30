@@ -11,7 +11,7 @@ The website must also include an administration area where the store owner can m
 
 ---
 
-# 2. Main Website Sections +
+# 2. Main Website Sections 
 
 The website should include the following public pages:
 
@@ -42,11 +42,11 @@ The home page should contain:
 
 Header should include:
 
-- Company logo +
-- Main navigation menu +
-- Catalog button/link +
-- Search +
-- Shopping cart icon +
+- Company logo 
+- Main navigation menu 
+- Catalog button/link 
+- Search 
+- Shopping cart icon 
 - Number of products currently in the cart (later)
 
 Header should work correctly on desktop, tablet, and mobile devices.
@@ -59,10 +59,10 @@ On mobile devices, navigation should be displayed through a mobile menu.+
 
 Configurable promotional banner containing:
 
-- Image +
-- Heading +
-- Description + 
-- Button +
+- Image 
+- Heading 
+- Description +
+- Button 
 - Link
 
 Administrator must be able to change banner content without editing the source code. -
@@ -71,7 +71,7 @@ Administrator must be able to change banner content without editing the source c
 
 ### 3.3 Categories
 
-Display main product categories. +
+Display main product categories. 
 
 Each category card should include:
 
@@ -79,7 +79,7 @@ Each category card should include:
 - Category name
 - Link to category
  
-Example categories: +
+Example categories: 
 
 - Landscapes 
 - Flowers 
@@ -120,7 +120,7 @@ Optional:
 
 ---
 
-### 3.5 Promotional Sections -
+### 3.5 Promotional Sections 
 
 Administrator should be able to create promotional blocks such as:
 
@@ -179,7 +179,7 @@ Cross-Stitch Pictures
 
 ---
 
-# 6. Product Filtering +
+# 6. Product Filtering 
 
 Catalog must support filtering.
 
@@ -223,7 +223,7 @@ User should be able to reset all filters.
 
 ---
 
-# 7. Sorting +
+# 7. Sorting 
 
 Products should be sortable by:
 
@@ -236,7 +236,7 @@ Products should be sortable by:
 
 ---
 
-# 8. Search --
+# 8. Search 
 
 Website should include product search.
 
@@ -253,7 +253,7 @@ If no results are found, display an appropriate message and recommended products
 
 ---
 
-# 9. Product Page --
+# 9. Product Page 
 
 Each product should have a dedicated page.
 
@@ -393,12 +393,12 @@ Minimum order: 100 GEL
 
 ---
 
-# 14. Checkout
+# 14. Checkout++
 
 Checkout should allow users to purchase without mandatory registration.
 
 Required customer information:
-
+ 
 - First name
 - Last name
 - Phone number
@@ -418,7 +418,7 @@ Optional:
 
 ---
 
-# 15. Delivery
+# 15. Delivery++
 
 System should support multiple delivery methods.
 
@@ -1101,25 +1101,24 @@ A staging/test environment is recommended before production release.
 
 Before project delivery, the following flows must be tested:
 
-1. Browse catalog.
-2. Filter products.
-3. Search for a product.
-4. Open product.
-5. Select product variant.
-6. Add to cart.
-7. Change quantity.
-8. Apply promotional code.
-9. Enter checkout information.
-10. Select delivery.
-11. Complete payment.
-12. Confirm order creation.
-13. Verify confirmation email.
-14. Verify order appears in admin panel.
-15. Change order status.
-16. Verify inventory decreases correctly.
-17. Verify out-of-stock products cannot be purchased.
-
-Testing should cover desktop and mobile devices.
+1. Browse catalog. +
+2. Filter products. +
+3. Search for a product. +
+4. Open product. +
+5. Select product variant. +
+6. Add to cart. +
+7. Change quantity. +
+8. Apply promotional code. +
+9. Enter checkout information. +
+10. Select delivery. +
+11. Complete payment. -
+12. Confirm order creation. - 
+13. Verify confirmation email. -
+14. Verify order appears in admin panel. +-
+15. Change order status. +-
+16. Verify inventory decreases correctly. -
+17. Verify out-of-stock products cannot be purchased. -
+Testing should cover desktop and mobile devices. +
 
 ---
 

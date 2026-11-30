@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { Link } from "react-router"
 
 const MODULO = (value, size) => ((value % size) + size) % size
 
@@ -38,6 +39,7 @@ function useMarquee(rootRef, trackRef, firstGroupRef, itemCount, { speed, resume
     let previousFrame = null
     let frameId = null
     let pressedCard = null
+    let suppressClickUntil = 0
     const previousUserSelect = root.style.userSelect
     const previousWebkitUserSelect = root.style.webkitUserSelect
 
@@ -66,6 +68,8 @@ function useMarquee(rootRef, trackRef, firstGroupRef, itemCount, { speed, resume
       root.style.userSelect = previousUserSelect
       root.style.webkitUserSelect = previousWebkitUserSelect
       clearPressedCard()
+
+      if (pointer.dragging) suppressClickUntil = performance.now() + 500
 
       if (pointer.dragging && !canceled) {
         inertiaVelocity = pointer.velocity
@@ -219,6 +223,18 @@ function useMarquee(rootRef, trackRef, firstGroupRef, itemCount, { speed, resume
       if (event.pointerType !== "touch") isHovered = true
     }
 
+    const onClickCapture = (event) => {
+      if (performance.now() > suppressClickUntil) return
+      suppressClickUntil = 0
+      event.preventDefault()
+      event.stopPropagation()
+    }
+
+    const onFocusIn = () => { isHovered = true }
+    const onFocusOut = (event) => {
+      if (!root.contains(event.relatedTarget)) isHovered = false
+    }
+
     const onPointerLeave = () => {
       isHovered = false
       clearPressedCard()
@@ -316,6 +332,9 @@ function useMarquee(rootRef, trackRef, firstGroupRef, itemCount, { speed, resume
     root.addEventListener("pointerout", onPointerOut)
     root.addEventListener("pointerenter", onPointerEnter)
     root.addEventListener("pointerleave", onPointerLeave)
+    root.addEventListener("click", onClickCapture, true)
+    root.addEventListener("focusin", onFocusIn)
+    root.addEventListener("focusout", onFocusOut)
     root.addEventListener("dragstart", onDragStart)
     window.addEventListener("pointerup", stopPointer)
     window.addEventListener("pointercancel", onPointerCancel)
@@ -336,6 +355,9 @@ function useMarquee(rootRef, trackRef, firstGroupRef, itemCount, { speed, resume
       root.removeEventListener("pointerout", onPointerOut)
       root.removeEventListener("pointerenter", onPointerEnter)
       root.removeEventListener("pointerleave", onPointerLeave)
+      root.removeEventListener("click", onClickCapture, true)
+      root.removeEventListener("focusin", onFocusIn)
+      root.removeEventListener("focusout", onFocusOut)
       root.removeEventListener("dragstart", onDragStart)
       window.removeEventListener("pointerup", stopPointer)
       window.removeEventListener("pointercancel", onPointerCancel)
@@ -355,22 +377,29 @@ function useMarquee(rootRef, trackRef, firstGroupRef, itemCount, { speed, resume
   return { groupCount, measure }
 }
 
-function CategoryCard({ category, onImageLoad }) {
+function CategoryCard({ category, onImageLoad, isDuplicate }) {
   return (
-    <div className="relative hover:scale-110 h-full w-full overflow-hidden rounded-[30px] drop-shadow-lg">
-      <img
-        src={category.image}
-        alt={category.name}
-        draggable={false}
-        loading="lazy"
-        decoding="async"
-        onLoad={onImageLoad}
-        className="pointer-events-none h-full w-full select-none object-cover"
-      />
-      <h2 className="absolute bottom-0 left-0 p-6 text-xl font-bold text-white md:p-10 md:text-2xl">
-        {category.name}
-      </h2>
-    </div>
+    <Link
+      to={`/catalog?category=${encodeURIComponent(category.name)}`}
+      tabIndex={isDuplicate ? -1 : undefined}
+      aria-label={`Browse ${category.name} products`}
+      className="relative block h-full w-full rounded-[20px] outline-none focus-visible:ring-4 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-stitching-rust"
+    >
+      <div className="relative hover:scale-110 h-full w-full overflow-hidden rounded-[20px] drop-shadow-lg">
+        <img
+          src={category.image}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          decoding="async"
+          onLoad={onImageLoad}
+          className="pointer-events-none h-full w-full select-none object-cover"
+        />
+        <h2 className="absolute bottom-0 left-0 p-6 text-xl font-bold text-white md:p-10 md:text-2xl">
+          {category.name}
+        </h2>
+      </div>
+    </Link>
   )
 }
 
@@ -405,7 +434,7 @@ export default function CategoryCarouselItems({ categories }) {
                 key={`${groupIndex}-${category.id}`}
                 className="category-carousel__card transition-transform duration-200"
               >
-                <CategoryCard category={category} onImageLoad={measure} />
+                <CategoryCard category={category} onImageLoad={measure} isDuplicate={groupIndex > 0} />
               </div>
             ))}
           </div>

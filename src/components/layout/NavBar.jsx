@@ -10,11 +10,17 @@ import {
     MinusIcon,
     TrashIcon,
 } from "@heroicons/react/24/outline";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Heart } from "lucide-react";
 import { useCart } from "../../context/CartContext.jsx";
+import ProductSearchBox from "../search/ProductSearchBox.jsx";
+import { useCustomerAccount } from "../../context/CustomerAccountContext.jsx";
 
+function formatLari(value) {
+    const amount = Number(String(value ?? "").replace(/[^\d.-]/g, "")) || 0;
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: "GEL" }).format(amount);
+}
 
 let bodyScrollLockCount = 0
 let previousBodyScrollStyles = null
@@ -55,6 +61,7 @@ function acquireBodyScrollLock() {
     }
 }
 function BurgerMenu({ toggleBurgerMenu, burgerMenuIsOpen }) {
+    const { currentUser } = useCustomerAccount();
     const linkStyle = ({ isActive }) =>
         `navbar-link relative pb-1 transition-colors ${isActive ? "border-b-2 border-white" : "hover:text-gray-300"
         }`;
@@ -102,33 +109,56 @@ function BurgerMenu({ toggleBurgerMenu, burgerMenuIsOpen }) {
             >
                 Contact
             </NavLink>
+            <NavLink to="/account" className={linkStyle} onClick={toggleBurgerMenu}>
+                {currentUser ? "Profile" : "Log in"}
+            </NavLink>
         </div>
     );
 }
 
 // Мобильный поиск
-function MobileSearchBar({ searchIsOpen }) {
+function MobileSearchOverlay({ onClose }) {
+    useEffect(() => {
+        return acquireBodyScrollLock()
+    }, [])
+
     return (
-        <div
-            className={`flex md:hidden flex-1 mx-2 overflow-hidden transition-all duration-700 ease-in-out ${searchIsOpen
-                    ? "max-w-full opacity-100 translate-x-0"
-                    : "max-w-0 opacity-0 -translate-x-10 pointer-events-none"
-                }`}
-        >
-            <input
-                type="text"
-                placeholder="Search..."
-                className="w-full backdrop-blur-md border-white border text-white px-3 py-1.5 rounded-md outline-none text-base"
-                autoFocus={searchIsOpen}
-            />
+        <div className="fixed inset-0 z-[80] overflow-y-auto bg-white text-stone-900 md:hidden" role="dialog" aria-modal="true" aria-label="Search products">
+            <div className="sticky top-0 z-10 border-b border-white/20 bg-stitching-wood px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white shadow-sm">
+                <div className="mb-3 flex items-center justify-between">
+                    <p className="text-base font-semibold">Search products</p>
+                    <button type="button" onClick={onClose} aria-label="Close search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">
+                        <XMarkIcon className="size-6" aria-hidden="true" />
+                    </button>
+                </div>
+                <ProductSearchBox mobile isOpen onClose={onClose} />
+            </div>
+            <p className="px-4 py-5 text-sm text-stone-500">Search by product name, SKU, or description.</p>
         </div>
-    );
+    )
 }
 
 function ShoppingBag({ shoppingBagIsOpen, toggleShoppingBag, items, addToCart, removeFromCart, decrementCart, clearCart }) {
-    const { applyPromoCode, promoCode, subtotal, discount, deliveryCost, total } = useCart();
+    const { applyPromoCode, promoCode, subtotal, discount, total } = useCart();
     const [promoInput, setPromoInput] = useState("");
     const [promoMessage, setPromoMessage] = useState("");
+    const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+    const promoLock = useRef(false);
+
+    async function applyPromo(event) {
+        event.preventDefault();
+        if (promoLock.current) return;
+        promoLock.current = true;
+        setIsApplyingPromo(true);
+        try {
+            await new Promise((resolve) => window.setTimeout(resolve, 250));
+            const result = applyPromoCode(promoInput);
+            setPromoMessage(result.ok ? "Promo code applied." : result.message);
+        } finally {
+            promoLock.current = false;
+            setIsApplyingPromo(false);
+        }
+    }
     return (
         <div
             className={`md:w-[30vw] fixed top-0 right-0 w-screen h-[100dvh] bg-gray-800/80 backdrop-blur-xs z-51 flex flex-col text-white text-3xl p-6 justify-center items-center gap-10 transition-all duration-700 ease-in-out ${shoppingBagIsOpen
@@ -151,7 +181,7 @@ function ShoppingBag({ shoppingBagIsOpen, toggleShoppingBag, items, addToCart, r
                             {item.image && <img src={item.image} alt={item.name ?? ""} className="size-14 shrink-0 rounded object-cover" />}
                             <div className="min-w-0 flex-1">
                                 <p className="truncate">{item.name ?? "Product"}</p>
-                                <p className="text-sm text-white/75">{item.price} × {item.quantity} = {(Number(String(item.price ?? "").replace(/[^\d.-]/g, "")) * item.quantity).toFixed(2)}{item.currency ? ` ${item.currency}` : ""}</p>
+                                <p className="text-sm text-white/75">{formatLari(item.price)}</p>
                             </div>
                             <div className="flex items-center gap-2">
                                 <button
@@ -166,7 +196,7 @@ function ShoppingBag({ shoppingBagIsOpen, toggleShoppingBag, items, addToCart, r
                                 <button type="button" aria-label={`Increase ${item.name ?? "product"} quantity`} onClick={() => addToCart(item)} className="inline-flex size-8 items-center justify-center rounded-full border border-white/30 text-white hover:bg-white/10">
                                     <PlusIcon className="size-4" aria-hidden="true" />
                                 </button>
-                                <span className="min-w-12 text-center">Qty: {item.quantity ?? 1}</span>
+                                <span className="min-w-12 text-center">x {item.quantity ?? 1}</span>
                                 <button
                                     type="button"
                                     aria-label={`Remove ${item.name} from cart`}
@@ -180,17 +210,24 @@ function ShoppingBag({ shoppingBagIsOpen, toggleShoppingBag, items, addToCart, r
                         </li>
                     ))}
                 </ul>
-                <form onSubmit={(event) => { event.preventDefault(); const result = applyPromoCode(promoInput); setPromoMessage(result.ok ? "Promo code applied." : result.message); }} className="flex gap-2 text-sm">
-                    <input aria-label="Promo code" value={promoInput} onChange={(event) => setPromoInput(event.target.value)} placeholder="Promo code (STITCH10)" className="min-w-0 flex-1 rounded border border-white/40 bg-transparent px-3 py-2" />
-                    <button type="submit" className="rounded border border-white/40 px-3">Apply</button>
+                <form onSubmit={applyPromo} aria-busy={isApplyingPromo} className="flex gap-2 text-sm">
+                    <input aria-label="Promo code" value={promoInput} onChange={(event) => setPromoInput(event.target.value)} placeholder="Promo code (STITCH10)" disabled={isApplyingPromo} className="min-w-0 flex-1 rounded border border-white/40 bg-transparent px-3 py-2 disabled:opacity-60" />
+                    <button type="submit" disabled={isApplyingPromo} className="min-w-16 rounded border border-white/40 px-3 disabled:opacity-60">{isApplyingPromo ? "Applying…" : "Apply"}</button>
                 </form>
                 {promoMessage && <p role="status" className="text-xs text-white/75">{promoMessage}</p>}
                 <dl className="w-full space-y-2 border-t border-white/30 pt-3 text-base">
-                    <div className="flex justify-between"><dt>Subtotal</dt><dd>{subtotal.toFixed(2)} GEL</dd></div>
-                    {discount > 0 && <div className="flex justify-between"><dt>Discount ({promoCode})</dt><dd>−{discount.toFixed(2)} GEL</dd></div>}
-                    <div className="flex justify-between"><dt>Delivery</dt><dd>{deliveryCost.toFixed(2)} GEL</dd></div>
-                    <div className="flex justify-between border-t border-white/30 pt-2 font-semibold"><dt>Total</dt><dd>{total.toFixed(2)} GEL</dd></div>
+                    <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatLari(subtotal)}</dd></div>
+                    {discount > 0 && <div className="flex justify-between"><dt>Discount ({promoCode})</dt><dd>−{formatLari(discount)}</dd></div>}
+                    <div className="flex justify-between"><dt>Delivery</dt><dd>Calculated at checkout</dd></div>
+                    <div className="flex justify-between border-t border-white/30 pt-2 font-semibold"><dt>Items total</dt><dd>{formatLari(total)}</dd></div>
                 </dl>
+                <NavLink
+                    to="/checkout"
+                    onClick={toggleShoppingBag}
+                    className="w-full rounded-md bg-white px-4 py-3 text-center text-base font-semibold text-stitching-graphite transition-colors hover:bg-stitching-linen"
+                >
+                    Continue to checkout
+                </NavLink>
                 {/* TODO: Add product variations when a variants schema is defined. */}
                 <button type="button" onClick={clearCart} className="rounded-md border border-white/50 px-4 py-2 text-sm font-semibold transition-colors hover:bg-white/10">Clear All</button>
                 </>
@@ -216,7 +253,8 @@ function WishlistSheet({ isOpen, onClose, items, removeFromWishlist, clearWishli
                 <XMarkIcon className="w-10 h-10 navbar-link cursor-pointer" aria-hidden="true" />
             </button>
 
-            <h2>{items.length === 0 ? "WISHLIST IS EMPTY" : "YOUR WISHLIST"}</h2>
+            <h2>{items.length === 0 ? "Your wishlist is empty" : "Your Wishlist"}</h2>
+            {items.length === 0 && <p className="text-base text-white/75">Browse the catalog to find a design you love.</p>}
             {items.length > 0 && (
                 <>
                 <ul className="max-h-[calc(100dvh-12rem)] min-h-0 w-full max-w-md space-y-4 overflow-y-auto overscroll-contain text-base">
@@ -229,7 +267,7 @@ function WishlistSheet({ isOpen, onClose, items, removeFromWishlist, clearWishli
                             />
                             <div className="min-w-0 flex-1">
                                 <p className="truncate">{item.name}</p>
-                                <p className="text-sm text-white/80">{item.price}</p>
+                                <p className="text-sm text-white/80">{formatLari(item.price)}</p>
                                 {item.description && <p className="line-clamp-2 text-sm text-white/70">{item.description}</p>}
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
@@ -264,12 +302,14 @@ function WishlistSheet({ isOpen, onClose, items, removeFromWishlist, clearWishli
 
 function NavBar() {
     const { items, addToCart, removeFromCart, decrementCart, clearCart, wishlist, removeFromWishlist, clearWishlist } = useCart();
+    const { currentUser } = useCustomerAccount();
     const cartCount = items.reduce((total, item) => total + (item.quantity ?? 1), 0);
     const [burgerMenuIsOpen, setBurgerMenuIsOpen] = useState(false);
     const [searchIsOpen, setSearchIsOpen] = useState(false);
     const [shoppingBagIsOpen, setShoppingBagIsOpen] = useState(false);
     const [wishlistIsOpen, setWishlistIsOpen] = useState(false);
     const [isHidden, setIsHidden] = useState(false);
+    const [isMobileViewport, setIsMobileViewport] = useState(() => window.matchMedia("(max-width: 767px)").matches);
 
     useEffect(() => {
         let previousScrollY = window.scrollY;
@@ -283,6 +323,12 @@ function NavBar() {
         window.addEventListener("scroll", handleScroll, { passive: true });
         return () => window.removeEventListener("scroll", handleScroll);
     }, []);
+    useEffect(() => {
+        const mediaQuery = window.matchMedia("(max-width: 767px)")
+        const updateViewport = (event) => setIsMobileViewport(event.matches)
+        mediaQuery.addEventListener("change", updateViewport)
+        return () => mediaQuery.removeEventListener("change", updateViewport)
+    }, [])
     useEffect(() => {
         const hasOpenOverlay = burgerMenuIsOpen || shoppingBagIsOpen || wishlistIsOpen
         if (!hasOpenOverlay) return undefined
@@ -354,7 +400,6 @@ function NavBar() {
             </p>
 
             {/* Мобильный поиск */}
-            <MobileSearchBar searchIsOpen={searchIsOpen} />
 
             {/* Ссылки по центру для ПК */}
             <div className="hidden md:flex items-center gap-8 mx-auto text-base font-medium shrink-0 pr-30">
@@ -373,6 +418,9 @@ function NavBar() {
                 <NavLink to="/contact" className={desktopLinkStyle}>
                     Contact
                 </NavLink>
+                <NavLink to="/account" className={desktopLinkStyle}>
+                    {currentUser ? "Profile" : "Log In"}
+                </NavLink>
             </div>
 
             {/* Правый блок с иконками */}
@@ -383,27 +431,11 @@ function NavBar() {
                     <div
                         className={`hidden md:block absolute right-full top-1/2 z-20 mr-3 w-40 -translate-y-1/2 transition-opacity duration-300 lg:w-48 ${searchIsOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
                     >
-                        <input
-                            type="text"
-                            placeholder="Search..."
-                            aria-label="Search"
-                            aria-hidden={!searchIsOpen}
-                            tabIndex={searchIsOpen ? 0 : -1}
-                            className="w-full rounded-md border border-white px-4 py-2 text-sm text-white outline-none backdrop-blur-md"
-                            autoFocus={searchIsOpen}
-                        />
+                        {searchIsOpen && <ProductSearchBox isOpen={searchIsOpen} onClose={() => setSearchIsOpen(false)} />}
                     </div>
-                    {searchIsOpen ? (
-                        <XMarkIcon
-                            className="w-8 h-8 navbar-link cursor-pointer z-10"
-                            onClick={toggleSearch}
-                    />
-                    ) : (
-                        <MagnifyingGlassIcon
-                            className="w-8 h-8 navbar-link cursor-pointer z-10"
-                            onClick={toggleSearch}
-                    />
-                    )}
+                    <button type="button" aria-label={searchIsOpen ? "Close product search" : "Search products"} onClick={toggleSearch} className="navbar-link inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                        {searchIsOpen ? <XMarkIcon className="size-7" aria-hidden="true" /> : <MagnifyingGlassIcon className="size-7" aria-hidden="true" />}
+                    </button>
                 </div>
 
                 <span className="relative inline-flex">
@@ -483,6 +515,10 @@ function NavBar() {
                         removeFromWishlist(product.id)
                     }}
                 />
+                {searchIsOpen && isMobileViewport && createPortal(
+                    <MobileSearchOverlay onClose={() => setSearchIsOpen(false)} />,
+                    document.body,
+                )}
             </>,
             document.body,
         )}

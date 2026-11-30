@@ -5,11 +5,16 @@ import PageWrapper from "../../components/layout/PageWrapper"
 import { Button } from "../../components/ui/button"
 import { useCart } from "../../context/CartContext.jsx"
 import { products } from "../catalog/catalogData"
+import { useState } from "react"
+import { Heart, LoaderCircle } from "lucide-react"
 
 export default function ProductDetailsPage() {
   const { slug } = useParams()
-  const { addToCart } = useCart()
+  const { addToCart, toggleWishlist, wishlist } = useCart()
+  const [isAdding, setIsAdding] = useState(false)
+  const addLock = React.useRef(false)
   const product = products.find((item) => item.slug === slug || item.id === slug)
+  const isWishlisted = product ? wishlist.some((item) => item.id === product.id) : false
   const productDetails = product ? [
     ["Category", product.category],
     ["Size", product.size],
@@ -23,10 +28,36 @@ export default function ProductDetailsPage() {
         <ProductGallery images={product.images ?? (product.image ? [product.image] : [])} alt={product.name} />
         <section className="space-y-4">
           <h1 className="text-3xl font-semibold">{product.name}</h1>
-          {product.sku && <p className="text-sm text-muted-foreground">SKU: {product.sku}</p>}
+          <p className="text-sm text-muted-foreground">SKU: {product.sku ?? product.articleNumber ?? product.id}</p>
           {product.price != null && <p className="text-xl">{product.price}{product.currency ? ` ${product.currency}` : ""}</p>}
           {product.availability && <p>{product.availability.replaceAll("_", " ")}</p>}
-          <Button onClick={() => addToCart(product)} disabled={product.availability === "out_of_stock"}>Add to Cart</Button>
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={async () => {
+              if (addLock.current) return
+              addLock.current = true
+              setIsAdding(true)
+              try {
+                await new Promise((resolve) => window.setTimeout(resolve, 250))
+                addToCart(product)
+              } finally {
+                addLock.current = false
+                setIsAdding(false)
+              }
+            }} aria-busy={isAdding} disabled={isAdding || product.availability === "out_of_stock"}>
+              {isAdding && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+              {isAdding ? "Adding…" : "Add to Cart"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={isWishlisted}
+              onClick={() => toggleWishlist(product)}
+              className="border-stitching-wood"
+            >
+              <Heart className={`size-4 ${isWishlisted ? "fill-stitching-rose text-stitching-rose" : ""}`} aria-hidden="true" />
+              {isWishlisted ? "Remove from Wishlist" : "Add to Wishlist"}
+            </Button>
+          </div>
           {product.description && <p className="leading-relaxed text-muted-foreground">{product.description}</p>}
           {productDetails.length > 0 && <section><h2 className="mb-3 font-semibold">Product details</h2><dl className="grid grid-cols-2 gap-y-2 text-sm">{productDetails.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl></section>}
           {product.specs && Object.keys(product.specs).length > 0 && <section><h2 className="mb-3 font-semibold">Specifications</h2><dl className="grid grid-cols-2 gap-y-2 text-sm">{Object.entries(product.specs).map(([key, value]) => <div key={key} className="contents"><dt className="text-muted-foreground">{key}</dt><dd>{String(value)}</dd></div>)}</dl></section>}
